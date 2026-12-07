@@ -1,0 +1,16 @@
+def query(sql, params=()):
+    try:
+        return get_db().execute(sql, params).fetchall()
+    except Exception as e:
+        raise RuntimeError(f"DB error: {e} | SQL: {sql} | {params}")
+
+@app.exception_handler(Exception)
+async def on_error(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": str(exc),
+            "type": type(exc).__name__,
+            "trace": "".join(traceback.format_exception(exc)),
+        },
+    )

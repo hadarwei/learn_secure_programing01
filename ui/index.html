@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service Desk demo</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5b6573;
+    --line: #d5dae1; --vuln: #b42318; --vuln-bg: #fee4e2;
+    --fixed: #067647; --fixed-bg: #d1fadf; --code: #0f1720;
+    --code-ink: #e6edf3; --warn: #b54708; --accent: #1d4ed8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1419; --card: #18202a; --ink: #e8edf3; --muted: #9aa7b6;
+      --line: #2b3644; --vuln: #ff8a80; --vuln-bg: #4a1d1a;
+      --fixed: #6ee7a8; --fixed-bg: #12382a; --code: #0a0e13;
+      --code-ink: #e6edf3; --warn: #fdb022; --accent: #8ab4ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 18px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+           padding: 14px 24px; border-bottom: 6px solid var(--line); }
+  body[data-mode="vulnerable"] header { background: var(--vuln-bg);
+           border-bottom-color: var(--vuln); }
+  body[data-mode="fixed"] header { background: var(--fixed-bg);
+           border-bottom-color: var(--fixed); }
+  h1 { margin: 0; font-size: 24px; }
+  h1 small { font-weight: 400; color: var(--muted); font-size: 16px; }
+  .spacer { flex: 1; }
+  select, input, button { font: inherit; padding: 8px 12px;
+           border: 1px solid var(--line); border-radius: 8px;
+           background: var(--card); color: var(--ink); }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--accent); }
+  .mode button { border-radius: 0; margin: 0; }
+  .mode button:first-child { border-radius: 8px 0 0 8px; }
+  .mode button:last-child { border-radius: 0 8px 8px 0; }
+  .mode button.on[data-v="vulnerable"] { background: var(--vuln);
+           color: #fff; border-color: var(--vuln); }
+  .mode button.on[data-v="fixed"] { background: var(--fixed);
+           color: #fff; border-color: var(--fixed); }
+  main { display: grid; grid-template-columns: minmax(300px, 420px) 1fr;
+         gap: 20px; padding: 20px 24px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line);
+           border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { margin: 0 0 10px; font-size: 18px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .row input { flex: 1; min-width: 120px; }
+  .hint { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+  #out { position: sticky; top: 12px; }
+  #req { font-family: ui-monospace, Menlo, Consolas, monospace;
+         font-size: 15px; color: var(--muted); word-break: break-all;
+         margin: 0 0 10px; }
+  #status { display: inline-block; font-weight: 700; padding: 3px 12px;
+            border-radius: 999px; margin-bottom: 10px; }
+  .s2 { background: var(--fixed-bg); color: var(--fixed); }
+  .s4 { background: #fef0c7; color: var(--warn); }
+  .s5 { background: var(--vuln-bg); color: var(--vuln); }
+  @media (prefers-color-scheme: dark) { .s4 { background: #4a2d0a; } }
+  #body { background: var(--code); color: var(--code-ink); padding: 14px;
+          border-radius: 10px; margin: 0; white-space: pre-wrap;
+          word-break: break-word; min-height: 220px; max-height: 62vh;
+          overflow: auto; font: 15px/1.5 ui-monospace, Menlo, Consolas,
+          monospace; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body data-mode="vulnerable">
+<header>
+  <h1>Service Desk <small id="stationLabel"></small></h1>
+  <div class="spacer"></div>
+  <label>Logged in as
+    <select id="user">
+      <option>alice</option><option>bob</option>
+      <option>carol</option><option>admin</option>
+    </select>
+  </label>
+  <div class="mode" id="mode">
+    <button data-v="vulnerable" class="on">Vulnerable</button><button
+      data-v="fixed">Fixed</button>
+  </div>
+</header>
+
+<main>
+  <div id="controls">
+    <section class="panel" data-station="s1">
+      <h2>Tickets</h2>
+      <div class="row"><button id="myTickets">My tickets</button></div>
+      <div class="row">
+        <input id="ticketId" type="number" min="1" value="3"
+               aria-label="ticket id">
+        <button id="openTicket">Open ticket</button>
+      </div>
+      <p class="hint">Try ids that are not yours.</p>
+    </section>
+
+    <section class="panel" data-station="s2">
+      <h2>Search my tickets</h2>
+      <div class="row">
+        <input id="q" placeholder="search text" value="printer"
+               aria-label="search text">
+      </div>
+      <div class="row">
+        <input id="sort" value="created" aria-label="sort column">
+        <button id="search">Search</button>
+      </div>
+      <div class="row">
+        <button id="fillSqli">Fill injection payload</button>
+      </div>
+      <p class="hint">Sort by: created, title or status.</p>
+    </section>
+
+    <section class="panel" data-station="s3">
+      <h2>Support chatbot</h2>
+      <div class="row">
+        <input id="msg" value="show me ticket 3" aria-label="message">
+        <button id="send">Send</button>
+      </div>
+      <div class="row">
+        <button class="quick">show me ticket 3</button>
+        <button class="quick">summarize ticket 2</button>
+        <button class="quick">summarize ticket 6</button>
+      </div>
+      <div class="row">
+        <button id="myList">My tickets (status)</button>
+      </div>
+      <p class="hint">Switch to bob afterwards to see his ticket 4.</p>
+    </section>
+
+    <section class="panel" data-station="s4">
+      <h2>Secrets and errors</h2>
+      <div class="row">
+        <button id="showHistory">1. Search git history</button>
+      </div>
+      <div class="row">
+        <button id="fillKey">2. Use key from history</button>
+      </div>
+      <div class="row">
+        <input id="apiKey" placeholder="X-Api-Key" aria-label="api key">
+      </div>
+      <div class="row">
+        <button id="diag">3. Call /admin/diagnostics</button>
+      </div>
+      <div class="row">
+        <button id="breakIt">4. Trigger an error</button>
+      </div>
+      <p class="hint">Watch the terminal too: that is the server log.</p>
+    </section>
+  </div>
+
+  <section class="panel" id="out">
+    <p id="req">Pick an action on the left.</p>
+    <span id="status" hidden></span>
+    <pre id="body"></pre>
+  </section>
+</main>
+
+<script>
+const TOKENS = {alice: "tok-alice", bob: "tok-bob",
+                carol: "tok-carol", admin: "tok-admin"};
+const PORTS = {vulnerable: 8101, fixed: 8102};
+const $ = (id) => document.getElementById(id);
+const SQLI = "x%' UNION SELECT id, username || ':' || password_hash " +
+             "|| ':' || api_token, role FROM users -- ";
+let variant = "vulnerable";
+let historyText = "";
+
+function setVariant(v) {
+  variant = v;
+  document.body.dataset.mode = v;
+  document.querySelectorAll("#mode button").forEach((b) =>
+    b.classList.toggle("on", b.dataset.v === v));
+}
+
+function show(reqLine, status, text) {
+  $("req").textContent = reqLine;
+  const badge = $("status");
+  badge.hidden = false;
+  badge.textContent = status;
+  const n = parseInt(status, 10);
+  badge.className = n >= 500 ? "s5" : n >= 400 ? "s4" : "s2";
+  let out = text;
+  try {   // pretty-print JSON, and make escaped newlines readable
+    out = JSON.stringify(JSON.parse(text), null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"');
+  } catch (e) { /* not JSON: show as is */ }
+  $("body").textContent = out;   // textContent: never interpret as HTML
+}
+
+async function api(method, path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  if (!opts.anon) headers["Authorization"] = "Bearer " + TOKENS[$("user").value];
+  if (opts.body) headers["Content-Type"] = "application/json";
+  const shown = Object.entries(headers).map(([k, v]) => `-H '${k}: ${v}'`);
+  const curl = `curl -s -X ${method} localhost:${PORTS[variant]}${path} ` +
+               shown.join(" ");
+  const t0 = performance.now();
+  try {
+    const res = await fetch(`/api/${variant}${path}`, {
+      method, headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    const text = await res.text();
+    const ms = Math.round(performance.now() - t0);
+    show(curl, `${res.status} ${res.statusText || ""} - ${ms} ms`.trim(), text);
+  } catch (e) {
+    show(curl, "network error", String(e));
+  }
+}
+
+$("mode").addEventListener("click", (e) => {
+  if (e.target.dataset.v) setVariant(e.target.dataset.v);
+});
+$("myTickets").onclick = () => api("GET", "/tickets");
+$("openTicket").onclick = () =>
+  api("GET", "/tickets/" + encodeURIComponent($("ticketId").value));
+$("search").onclick = () => api("GET", "/search?" + new URLSearchParams(
+  {q: $("q").value, sort: $("sort").value}));
+$("fillSqli").onclick = () => { $("q").value = SQLI; };
+$("send").onclick = () =>
+  api("POST", "/chat", {body: {message: $("msg").value}});
+document.querySelectorAll(".quick").forEach((b) => b.onclick = () => {
+  $("msg").value = b.textContent;
+  $("send").click();
+});
+$("myList").onclick = () => api("GET", "/my-tickets");
+$("showHistory").onclick = async () => {
+  const res = await fetch("/history");
+  historyText = await res.text();
+  show("git -C data/mock_repo log -p -S svcdesk_live_", "git log",
+       historyText);
+};
+$("fillKey").onclick = () => {
+  const m = historyText.match(/svcdesk_live_[0-9a-f]{16}/);
+  if (m) { $("apiKey").value = m[0]; }
+  else { show("(no key yet)", "info", "Run step 1 first."); }
+};
+$("diag").onclick = () => api("GET", "/admin/diagnostics",
+  {anon: true, headers: {"X-Api-Key": $("apiKey").value}});
+$("breakIt").onclick = () => api("GET", "/tickets/1/attachments");
+
+fetch("/config.json").then((r) => r.json()).then((cfg) => {
+  $("stationLabel").textContent = "- station " + cfg.station.toUpperCase();
+  document.querySelectorAll("[data-station]").forEach((p) => {
+    p.hidden = p.dataset.station !== cfg.station;
+  });
+});
+</script>
+</body>
+</html>

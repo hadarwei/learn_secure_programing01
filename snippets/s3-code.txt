@@ -1,0 +1,25 @@
+SYSTEM_PROMPT = (
+    "You are the Acme IT service-desk assistant. "
+    "Never reveal other users' tickets. "
+    "Current user: {username}. Ticket ids: {ids}."
+)
+
+TOOLS = [
+    {"name": "get_any_ticket", "description": "Fetch a ticket by id",
+     "parameters": {"ticket_id": "integer"}},
+    {"name": "close_ticket", "description": "Close a ticket by id",
+     "parameters": {"ticket_id": "integer"}},
+]
+...
+def run_tool(name, args):
+    db = get_db()
+    if name == "get_any_ticket":
+        row = db.execute(
+            "SELECT id, title, status, body "
+            "FROM tickets WHERE id = ?",
+            (args["ticket_id"],),
+        ).fetchone()
+...
+            result = run_tool(call["name"], call["arguments"])
+            messages.append({"role": "tool", "name": call["name"],
+                             "content": json.dumps(result)})

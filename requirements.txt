@@ -1,0 +1,9 @@
+# Runtime dependencies for the demo (FastAPI + SQLite, stdlib sqlite3).
+#
+# Exact versions that `python demo.py all` was verified against
+# (Python 3.13). Other versions probably work but are untested.
+# Pinning exact versions is also the practice protection layer 1 teaches.
+fastapi==0.165.0
+starlette==1.10.0
+uvicorn==0.54.0
+pydantic==2.14.4

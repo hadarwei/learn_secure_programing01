@@ -1,0 +1,19 @@
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from common.auth import current_user
+from common.db import get_db, init_db
+
+app = FastAPI(title="Service Desk - diagnostics")
+init_db()
+
+API_KEY = "svcdesk_live_9f2c41aa7e0b4d13"
+
+...
+@app.get("/admin/diagnostics")
+def diagnostics(x_api_key: str = Header(default="")):
+    if x_api_key != API_KEY:
+        raise HTTPException(401, "Bad API key")
+    rows = query("SELECT status, COUNT(*) AS n FROM tickets "
+                 "GROUP BY status")
+    return {r["status"]: r["n"] for r in rows}

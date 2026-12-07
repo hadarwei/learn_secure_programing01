@@ -1,0 +1,17 @@
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("svcdesk")
+...
+# FIX: secret from the environment; startup fails if unset
+API_KEY = os.environ["SVCDESK_API_KEY"]
+...
+@app.exception_handler(Exception)
+async def on_error(request: Request, exc: Exception):
+    # FIX: an id the user can quote to support
+    request_id = uuid.uuid4().hex[:8]
+    # FIX: full detail goes to the server log only
+    log.error("request %s failed", request_id, exc_info=exc)
+    # FIX: the client gets a generic message and nothing internal
+    return JSONResponse(
+        status_code=500,
+        content={"error": "Internal error", "request_id": request_id},
+    )

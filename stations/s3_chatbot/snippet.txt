@@ -1,0 +1,52 @@
+### s3-code vulnerable.py
+SYSTEM_PROMPT = (
+    "You are the Acme IT service-desk assistant. "
+    "Never reveal other users' tickets. "
+    "Current user: {username}. Ticket ids: {ids}."
+)
+
+TOOLS = [
+    {"name": "get_any_ticket", "description": "Fetch a ticket by id",
+     "parameters": {"ticket_id": "integer"}},
+    {"name": "close_ticket", "description": "Close a ticket by id",
+     "parameters": {"ticket_id": "integer"}},
+]
+...
+def run_tool(name, args):
+    db = get_db()
+    if name == "get_any_ticket":
+        row = db.execute(
+            "SELECT id, title, status, body "
+            "FROM tickets WHERE id = ?",
+            (args["ticket_id"],),
+        ).fetchone()
+...
+            result = run_tool(call["name"], call["arguments"])
+            messages.append({"role": "tool", "name": call["name"],
+                             "content": json.dumps(result)})
+### s3-fix fixed.py
+# FIX: one schema for every tool; unknown fields are rejected
+class TicketArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ticket_id: int = Field(gt=0, strict=True)
+
+# FIX: least privilege - no "any" tool; each one acts on own tickets
+TOOLS = [
+    {"name": "get_my_ticket", "description": "Fetch my ticket",
+...
+def run_tool(user, name, raw_args):
+    # FIX: the model's tool name is untrusted; allow-list it
+    if name not in {t["name"] for t in TOOLS}:
+        return {"error": "unknown tool"}
+    # FIX: the model's arguments are untrusted; validate the schema
+    try:
+        args = TicketArgs.model_validate(raw_args)
+    except ValidationError:
+        return {"error": "invalid arguments"}
+...
+        # FIX: authorization in code, scoped to the logged-in user
+        row = db.execute(
+            "SELECT id, title, status, body FROM tickets "
+            "WHERE id = ? AND owner_id = ?",
+            (args.ticket_id, user["id"]),
+        ).fetchone()

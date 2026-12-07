@@ -1,0 +1,14 @@
+### p1-deps EXAMPLE.txt
+# requirements.txt - BEFORE
+requests>=2.0
+pyyaml==5.3.1
+
+# requirements.txt - AFTER (pip-compile --generate-hashes)
+requests==2.32.3 \
+    --hash=sha256:<hash-from-pip-compile>
+pyyaml==6.0.1 \
+    --hash=sha256:<hash-from-pip-compile>
+
+# CI steps
+pip install --require-hashes -r requirements.txt
+pip-audit -r requirements.txt --strict

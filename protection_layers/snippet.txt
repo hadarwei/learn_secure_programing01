@@ -1,0 +1,20 @@
+### p2-logging security_logging.py
+WINDOW_SECONDS = 60
+THRESHOLD = 5
+_recent = defaultdict(deque)
+
+def security_event(event, **fields):
+    now = time.time()
+    logger.warning(json.dumps({"ts": round(now, 3), "event": event,
+                               **fields}))
+    who = fields.get("user", "unknown")
+    hits = _recent[who]
+    hits.append(now)
+    while hits and now - hits[0] > WINDOW_SECONDS:
+        hits.popleft()
+    if len(hits) == THRESHOLD:
+        logger.critical(json.dumps({
+            "event": "ALERT_repeated_denied_access",
+            "user": who, "count": len(hits),
+            "window_seconds": WINDOW_SECONDS,
+        }))
